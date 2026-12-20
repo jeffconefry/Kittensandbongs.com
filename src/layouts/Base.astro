@@ -21,13 +21,21 @@ const tipUrl = import.meta.env.PUBLIC_TIP_URL;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const year = new Date().getFullYear();
 
+// 21+ screen: answered once, remembered for a year in a cookie the server reads, so
+// server-rendered pages never show it again. (The inline localStorage check below only
+// works on prerendered pages; the CSP blocks it on on-demand ones.)
+const ageOk = !Astro.isPrerendered && Astro.cookies.get('kab_age')?.value === 'ok';
+// On-demand pages differ per visitor (screen or no screen): keep them out of shared caches,
+// and revalidate so a copy cached before the visitor answered isn't shown again.
+if (!Astro.isPrerendered) Astro.response.headers.set('Cache-Control', 'private, no-cache');
+
 const tickerItems = ['21+ only', 'One kitten', 'One bong', 'Every day', 'New drop 7 a.m. ET'];
 // The track holds the line twice so the scroll loops seamlessly; the copy is hidden from screen readers.
 const tickerRun = Array.from({ length: 4 }, () => tickerItems).flat();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={[ageOk && 'age-ok']}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,7 +54,8 @@ const tickerRun = Array.from({ length: 4 }, () => tickerItems).flat();
     <meta name="rating" content="adult" />
     <script is:inline>
       try {
-        if (localStorage.getItem('kab-age') === 'ok') document.documentElement.classList.add('age-ok');
+        if (localStorage.getItem('kab-age') === 'ok' || /(?:^|; )kab_age=ok/.test(document.cookie))
+          document.documentElement.classList.add('age-ok');
       } catch (_) {}
     </script>
     <noscript><style>.gate { display: none !important; }</style></noscript>
@@ -119,11 +128,19 @@ const tickerRun = Array.from({ length: 4 }, () => tickerItems).flat();
     </footer>
 
     <script>
+      // Visitors who answered before the cookie existed: carry their answer over.
+      try {
+        if (localStorage.getItem('kab-age') === 'ok' && !/(?:^|; )kab_age=ok/.test(document.cookie)) {
+          document.cookie = 'kab_age=ok; Max-Age=31536000; Path=/; SameSite=Lax; Secure';
+          document.documentElement.classList.add('age-ok');
+        }
+      } catch (_) {}
       const btn = document.querySelector<HTMLButtonElement>('[data-age="yes"]');
       btn?.addEventListener('click', () => {
         try {
           localStorage.setItem('kab-age', 'ok');
         } catch (_) {}
+        document.cookie = 'kab_age=ok; Max-Age=31536000; Path=/; SameSite=Lax; Secure';
         document.documentElement.classList.add('age-ok');
       });
     </script>
