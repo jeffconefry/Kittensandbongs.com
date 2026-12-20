@@ -12,7 +12,7 @@ export default defineConfig({
   output: 'server',
   trailingSlash: 'ignore',
   adapter: cloudflare({
-    imageService: 'passthrough', // photos are served by Pexels' CDN, not resized here
+    imageService: 'passthrough', // photos are served by Unsplash's CDN, not resized here
   }),
   security: {
     // Off because mail apps' one-click unsubscribe POSTs without an Origin header.
@@ -21,7 +21,7 @@ export default defineConfig({
     csp: {
       directives: [
         "default-src 'self'",
-        "img-src 'self' data: https://images.pexels.com",
+        "img-src 'self' data: https://images.unsplash.com https://images.pexels.com",
         "frame-src https://challenges.cloudflare.com",
         "connect-src 'self' https://challenges.cloudflare.com",
         "form-action 'self'",

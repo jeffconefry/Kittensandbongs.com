@@ -7,7 +7,7 @@
 import { getDay, type Kind, type Photo } from './db';
 import { nyDay, nyHour } from './day';
 import { BATCH_SIZE, sendBatch, type Message } from './email';
-import { findFreshPhoto } from './pexels';
+import { findFreshPhoto, trackDownload } from './unsplash';
 import { dailyEmail } from './templates';
 import { unsubscribeApiUrl, unsubscribePageUrl } from './links';
 
@@ -22,40 +22,42 @@ export interface DailyResult {
   remaining: number;
 }
 
-async function usedIds(db: D1Database, ids: number[]): Promise<Set<number>> {
+async function usedIds(db: D1Database, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const { results } = await db
-    .prepare(`SELECT pexels_id FROM photos WHERE pexels_id IN (${ids.map(() => '?').join(',')})`)
+    .prepare(`SELECT id FROM photos WHERE id IN (${ids.map(() => '?').join(',')})`)
     .bind(...ids)
-    .all<{ pexels_id: number }>();
-  return new Set(results.map((r) => r.pexels_id));
+    .all<{ id: string }>();
+  return new Set(results.map((r) => r.id));
 }
 
 function insertPhoto(db: D1Database, p: Photo) {
   return db
     .prepare(
-      `INSERT OR IGNORE INTO photos (pexels_id, kind, alt, width, height, avg_color, photographer,
+      `INSERT OR IGNORE INTO photos (id, source, kind, alt, width, height, avg_color, photographer,
         photographer_url, page_url, src_medium, src_large, src_large2x)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(p.pexels_id, p.kind, p.alt, p.width, p.height, p.avg_color, p.photographer,
+    .bind(p.id, p.source, p.kind, p.alt, p.width, p.height, p.avg_color, p.photographer,
       p.photographer_url, p.page_url, p.src_medium, p.src_large, p.src_large2x);
 }
 
 async function publish(env: Cloudflare.Env, day: string): Promise<boolean> {
   const exists = await env.DB.prepare('SELECT 1 FROM days WHERE day = ?').bind(day).first();
   if (exists) return false;
-  if (!env.PEXELS_API_KEY) throw new Error('PEXELS_API_KEY is not set');
+  const key = env.UNSPLASH_ACCESS_KEY;
+  if (!key) throw new Error('UNSPLASH_ACCESS_KEY is not set');
 
-  const find = (kind: Kind) => findFreshPhoto(env.PEXELS_API_KEY!, kind, (ids) => usedIds(env.DB, ids));
+  const find = (kind: Kind) => findFreshPhoto(key, kind, (ids) => usedIds(env.DB, ids));
   const [cat, bong] = await Promise.all([find('cat'), find('bong')]);
 
   await env.DB.batch([
     insertPhoto(env.DB, cat),
     insertPhoto(env.DB, bong),
-    env.DB.prepare('INSERT OR IGNORE INTO days (day, cat_id, bong_id) VALUES (?, ?, ?)').bind(day, cat.pexels_id, bong.pexels_id),
+    env.DB.prepare('INSERT OR IGNORE INTO days (day, cat_id, bong_id) VALUES (?, ?, ?)').bind(day, cat.id, bong.id),
   ]);
-  console.log(`[daily] ${day}: cat ${cat.pexels_id}, bong ${bong.pexels_id}`);
+  await Promise.all([trackDownload(key, cat), trackDownload(key, bong)]);
+  console.log(`[daily] ${day}: cat ${cat.id}, bong ${bong.id}`);
   return true;
 }
 

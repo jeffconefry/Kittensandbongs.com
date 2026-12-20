@@ -1,4 +1,5 @@
 ---
+import { SOURCE_NAME } from '../lib/db';
 import type { DayPair, Photo } from '../lib/db';
 import { longDate } from '../lib/day';
 
@@ -54,7 +55,7 @@ const cards: { label: string; tag: string; photo: Photo }[] = [
               <a href={photo.photographer_url} rel="noopener">
                 {photo.photographer}
               </a>{' '}
-              on <a href={photo.page_url} rel="noopener">Pexels</a>
+              on <a href={photo.page_url} rel="noopener">{SOURCE_NAME[photo.source]}</a>
             </figcaption>
           </figure>
         </>

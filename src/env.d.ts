@@ -4,7 +4,7 @@
 // Declared here; set them in the dashboard (production) or .dev.vars (local).
 declare namespace Cloudflare {
   interface Env {
-    PEXELS_API_KEY?: string;
+    UNSPLASH_ACCESS_KEY?: string;
     EMAIL_API_KEY?: string;
     TURNSTILE_SECRET_KEY?: string;
     ADMIN_TOKEN?: string;

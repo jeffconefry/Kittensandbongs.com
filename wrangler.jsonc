@@ -22,7 +22,7 @@
     }
   ],
 
-  // Non-secret settings. Secrets (PEXELS_API_KEY, EMAIL_API_KEY, TURNSTILE_SECRET_KEY,
+  // Non-secret settings. Secrets (UNSPLASH_ACCESS_KEY, EMAIL_API_KEY, TURNSTILE_SECRET_KEY,
   // ADMIN_TOKEN) go in the dashboard as type Secret, or .dev.vars locally.
   "vars": {
     "SITE_URL": "https://kittensandbongs.com",

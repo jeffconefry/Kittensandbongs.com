@@ -2,8 +2,8 @@
 # In production, add each of these in the Cloudflare dashboard:
 # Worker → Settings → Variables and Secrets → type "Secret".
 
-# https://www.pexels.com/api/ (free key)
-PEXELS_API_KEY=
+# Unsplash Access Key: https://unsplash.com/oauth/applications (free; demo mode is enough to start)
+UNSPLASH_ACCESS_KEY=
 
 # Key for the email sending service (only read when EMAIL_PROVIDER isn't "log")
 EMAIL_API_KEY=

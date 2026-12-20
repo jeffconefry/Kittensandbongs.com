@@ -1,7 +1,12 @@
 export type Kind = 'cat' | 'bong';
 
+export type Source = 'unsplash' | 'pexels';
+
+export const SOURCE_NAME: Record<Source, string> = { unsplash: 'Unsplash', pexels: 'Pexels' };
+
 export interface Photo {
-  pexels_id: number;
+  id: string;
+  source: Source;
   kind: Kind;
   alt: string;
   width: number | null;
@@ -21,17 +26,17 @@ export interface DayPair {
   bong: Photo;
 }
 
-const PHOTO_COLS = `pexels_id, kind, alt, width, height, avg_color, photographer, photographer_url,
+const PHOTO_COLS = `id, source, kind, alt, width, height, avg_color, photographer, photographer_url,
   page_url, src_medium, src_large, src_large2x`;
 
-async function photo(db: D1Database, id: number): Promise<Photo | null> {
+async function photo(db: D1Database, id: string): Promise<Photo | null> {
   return db
-    .prepare(`SELECT ${PHOTO_COLS} FROM photos WHERE pexels_id = ? AND blocked = 0`)
+    .prepare(`SELECT ${PHOTO_COLS} FROM photos WHERE id = ? AND blocked = 0`)
     .bind(id)
     .first<Photo>();
 }
 
-async function hydrate(db: D1Database, row: { day: string; cat_id: number; bong_id: number } | null) {
+async function hydrate(db: D1Database, row: { day: string; cat_id: string; bong_id: string } | null) {
   if (!row) return null;
   const [cat, bong] = await Promise.all([photo(db, row.cat_id), photo(db, row.bong_id)]);
   if (!cat || !bong) return null; // a blocked photo hides the whole day
@@ -43,12 +48,12 @@ export async function latestDay(db: D1Database, day: string): Promise<DayPair | 
   const row = await db
     .prepare(
       `SELECT d.day, d.cat_id, d.bong_id FROM days d
-       JOIN photos c ON c.pexels_id = d.cat_id AND c.blocked = 0
-       JOIN photos b ON b.pexels_id = d.bong_id AND b.blocked = 0
+       JOIN photos c ON c.id = d.cat_id AND c.blocked = 0
+       JOIN photos b ON b.id = d.bong_id AND b.blocked = 0
        WHERE d.day <= ? ORDER BY d.day DESC LIMIT 1`,
     )
     .bind(day)
-    .first<{ day: string; cat_id: number; bong_id: number }>();
+    .first<{ day: string; cat_id: string; bong_id: string }>();
   return hydrate(db, row);
 }
 
@@ -56,7 +61,7 @@ export async function getDay(db: D1Database, day: string): Promise<DayPair | nul
   const row = await db
     .prepare('SELECT day, cat_id, bong_id FROM days WHERE day = ?')
     .bind(day)
-    .first<{ day: string; cat_id: number; bong_id: number }>();
+    .first<{ day: string; cat_id: string; bong_id: string }>();
   return hydrate(db, row);
 }
 
@@ -73,8 +78,8 @@ export async function archive(db: D1Database, beforeOrOn: string, limit = 60): P
     .prepare(
       `SELECT d.day, c.src_medium AS cat_src, c.alt AS cat_alt, b.src_medium AS bong_src, b.alt AS bong_alt
        FROM days d
-       JOIN photos c ON c.pexels_id = d.cat_id AND c.blocked = 0
-       JOIN photos b ON b.pexels_id = d.bong_id AND b.blocked = 0
+       JOIN photos c ON c.id = d.cat_id AND c.blocked = 0
+       JOIN photos b ON b.id = d.bong_id AND b.blocked = 0
        WHERE d.day <= ? ORDER BY d.day DESC LIMIT ?`,
     )
     .bind(beforeOrOn, limit)
